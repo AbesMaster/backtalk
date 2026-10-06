@@ -324,6 +324,20 @@ class WarmBrain:
         self._dirty = True             # in flight until its ResultMessage
         await self._client.query(utterance)
         buf = ""
+        # THE SILENT-REFUSAL HOLE. Everything below harvests text from one
+        # place only: streamed text_delta events. But a turn the CLI
+        # REFUSES never streams — usage limit reached, plan exhausted,
+        # service error — it arrives as one COMPLETE AssistantMessage,
+        # exactly as _console already knows (see its note above). Nothing
+        # streams, so nothing yields, so the caller calls it an EMPTY TURN
+        # while the brain was in fact saying something specific and
+        # useful. Measured in the field 2026-10-04: the brain answered
+        # "You've hit your session limit · resets 4pm (Europe/Istanbul)"
+        # and the voice line reported silence and sent the user hunting
+        # for a disconnection that never happened. So: keep that text and
+        # speak it when the turn would otherwise go quiet.
+        yielded = False
+        fallback = ""
         async for msg in self._client.receive_response():
             t = type(msg).__name__
             if t == "StreamEvent":
@@ -340,6 +354,7 @@ class WarmBrain:
                             sentence, buf = (buf[:m.end()].strip(),
                                              buf[m.end():])
                             if sentence:
+                                yielded = True
                                 yield sentence
                 elif ev.get("type") == "content_block_stop":
                     # End of a speech block (e.g. right before a tool
@@ -351,8 +366,20 @@ class WarmBrain:
                     tail = buf.strip()
                     buf = ""
                     if tail:
+                        yielded = True
                         yield tail
+            elif t == "AssistantMessage":
+                # A refusal, or any whole-message reply that never
+                # streamed. Held, not yielded: a normal turn delivers the
+                # same words twice, once as deltas and once as this, and
+                # speaking both would stutter every sentence.
+                for b in getattr(msg, "content", []) or []:
+                    txt = getattr(b, "text", None)
+                    if txt:
+                        fallback += txt
             elif t == "ResultMessage":
+                if not fallback.strip():
+                    fallback = str(getattr(msg, "result", "") or "")
                 self._dirty = False    # turn fully consumed — pipe aligned
                 self._tally(msg)
                 self._remember_session(msg)
@@ -360,7 +387,14 @@ class WarmBrain:
                 break
         tail = buf.strip()
         if tail:
+            yielded = True
             yield tail
+        if not yielded:
+            fb = fallback.strip()
+            if fb:
+                log(f"[brain] turn never streamed — relaying the brain's "
+                    f"own words instead of reporting an empty turn: {fb!r}")
+                yield fb
 
 
 if __name__ == "__main__":
