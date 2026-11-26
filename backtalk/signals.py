@@ -54,6 +54,21 @@ _LOADING_PID_FILE = os.path.join(_DIR, ".voice_loading_pid")
 _DIRECTION_FILE = os.path.join(_DIR, ".voice_direction")
 _REPLY_DONE_FILE = os.path.join(_DIR, ".voice_reply_done")
 _RATE_LIMIT_FILE = os.path.join(_DIR, ".voice_rate_limits")
+_BRAIN_FILE = os.path.join(_DIR, ".voice_brain")
+# The face writes this to ask for a brain flip; main.py consumes it.
+BRAIN_REQUEST_FILE = os.path.join(_DIR, ".brain_request")
+# Same, for the model picker (sonnet/opus/fable/haiku).
+MODEL_REQUEST_FILE = os.path.join(_DIR, ".model_request")
+
+
+def set_brain(key: str, label: str):
+    """Which brain is talking ("claude" | "deepseek"), for the face's pill."""
+    try:
+        with open(_BRAIN_FILE, "w") as f:
+            f.write(json.dumps({"key": key, "label": label,
+                                "ts": time.time()}))
+    except OSError:
+        pass
 
 _BH = CFG.get("barehands_state_dir") or ""
 _BH_STATE = os.path.join(_BH, "state") if _BH else ""

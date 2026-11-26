@@ -103,6 +103,16 @@ class WarmBrain:
                 add_dirs=CFG["extra_dirs"],
                 skills=CFG["visible_skills"],
                 resume=rid,
+                # enables Claude in Chrome so Jarvis can drive the user's browser
+                extra_args={"chrome": None},
+                # SDK default is 1MB; a large tool result (screenshot, long
+                # page read) exceeds that and kills the reader with
+                # "exceeds maximum buffer".
+                max_buffer_size=16 * 1024 * 1024,
+                # the SDK's bundled CLI lags new models (2.1.259 rejected
+                # opus-5-5 and fable-5-2); claude_cli points at the
+                # self-updating system one. Empty = bundled.
+                cli_path=CFG.get("claude_cli") or None,
             )
         if resume:
             try:

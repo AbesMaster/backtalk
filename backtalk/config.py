@@ -47,13 +47,36 @@ DEFAULTS = {
     # can silently land on an older model. The fast tier is most of the
     # speed difference people ask about; a deep-work model makes every
     # reply noticeably slower and burns usage doing it.
-    "model": "claude-sonnet-5",
+    "model": "claude-sonnet-5-5",
     # The deep-work model for the voice console's "switch to the deep
     # model" command ("back to the fast model" returns to "model"
     # above). Full id ON PURPOSE, same reasoning as "model". The switch
     # lasts one session and is always spoken; this default never moves
     # by itself.
-    "deep_model": "claude-opus-5",
+    "deep_model": "claude-opus-5-5",
+    # Two more selectable Claude models, same "full id ON PURPOSE"
+    # reasoning as "model" above ("switch to fable" / "switch to haiku").
+    "fable_model": "claude-fable-5-2",
+    "haiku_model": "claude-haiku-5-5",
+    # The second, talk-only brain ("switch to DeepSeek" / "back to
+    # Claude", or the brain pill on the face). Venice model id; the key
+    # lives in the macOS Keychain item named here, never in this file.
+    "venice_model": "deepseek-v4-1-flash-1017-uncensored",
+    # Other talk-only uncensored brains on the same Venice key: spoken
+    # name -> [Venice model id, face pill label, spoken name]. Ids checked
+    # against GET api.venice.ai/api/v1/models on 2026-11-26. "deepseek"
+    # always uses venice_model above.
+    "venice_models": {
+        "qwen":   ["qwen-3-6-plus", "QWEN 3.6 PLUS UNCENSORED",
+                   "Qwen 3.6 Plus"],
+        "glm":    ["glm-5-3-flash-uncensored", "GLM 5.3 FLASH UNCENSORED",
+                   "GLM 5.3 Flash"],
+        "venice": ["venice-uncensored-1-2", "VENICE UNCENSORED 1.2",
+                   "Venice Uncensored"],
+    },
+    # Claude CLI the brain runs on; "" = the SDK's bundled copy.
+    "claude_cli": "",
+    "venice_keychain": "jarvis-venice",
     # Tool permissions for the voice session. "ask" is the default ON
     # PURPOSE (safety is opt-out, never opt-in): when the agent wants a
     # gated tool (write a file, run a real command), it ASKS OUT LOUD
@@ -252,7 +275,9 @@ DISCIPLINE = (
     "again'. Microphone: 'go hands free', or 'push to talk mode'. "
     "Also: 'clear the session', 'compact the session', 'switch to "
     "the deep model', 'back to the fast model', 'set effort to low' "
-    "(or medium, high, max), and 'usage report'. You cannot flip "
+    "(or medium, high, max), 'usage report', and 'switch to DeepSeek' "
+    "/ 'back to Claude' (the talk-only uncensored brain; also 'switch to "
+    "Qwen', 'switch to GLM', 'switch to Venice uncensored'). You cannot flip "
     "these live yourself, so when asked, give the person the exact "
     "phrase to SAY. Editing backtalk.json only changes the default "
     "for the NEXT launch."

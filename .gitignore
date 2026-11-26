@@ -22,3 +22,5 @@ show.json
 .python-version
 # Config backups the setup wizard leaves behind.
 *.json.*.bak
+questions.txt
+compare.html
