@@ -7,6 +7,10 @@ Same surface as WarmBrain (start / ask_stream / interrupt / reset_turn /
 command / stop / session), so main.py swaps one for the other live.
 The key comes from VENICE_API_KEY or the macOS Keychain item named by
 "venice_keychain" in backtalk.json; it is never written to a file.
+
+DeepSeekBrain(model, local=True) is the same talk-only brain pointed at
+Ollama on this machine ("ollama_url" in the config): no key, no bill, and
+the same rules. It still only talks.
 """
 import asyncio
 import json
@@ -27,8 +31,8 @@ _THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S)
 HISTORY_TURNS = 40          # messages sent back each turn (1M context; this is about speed)
 
 TALK_ONLY = (
-    "\n\nBRAIN MODE: your current underlying model is {model}, on "
-    "Venice, uncensored and talk-only. If asked which model or brain you "
+    "\n\nBRAIN MODE: your current underlying model is {model}, {where} "
+    "talk-only. If asked which model or brain you "
     "are, say exactly that id, never another. The boss can swap the "
     "model behind you mid-conversation; earlier lines may have come from "
     "a different brain, so never correct, disown or apologise for them. "
@@ -80,11 +84,22 @@ def _split_handoff(sentence: str, ho):
 
 
 class ModelGone(RuntimeError):
-    """The configured Venice model id is not in Venice's live list."""
-    def __init__(self, model, uncensored_ids):
-        super().__init__(f"{model} not listed by Venice; uncensored ids: "
-                         f"{', '.join(uncensored_ids) or 'none'}")
-        self.model, self.ids = model, uncensored_ids
+    """The configured model id is not in the provider's live list."""
+    def __init__(self, model, uncensored_ids, local=False):
+        super().__init__(
+            f"{model} is not on this machine; run: ollama pull {model}"
+            if local else
+            f"{model} not listed by Venice; uncensored ids: "
+            f"{', '.join(uncensored_ids) or 'none'}")
+        self.model, self.ids, self.local = model, uncensored_ids, local
+
+
+def _ollama_ids() -> list:
+    """Model ids Ollama has on this machine. Raises if Ollama is not
+    answering, so the switch can say so instead of guessing."""
+    with urllib.request.urlopen(
+            CFG["ollama_url"].rstrip("/") + "/models", timeout=5) as r:
+        return [m.get("id", "") for m in json.load(r).get("data", [])]
 
 
 def _venice_ids() -> list:
@@ -101,8 +116,11 @@ def _venice_ids() -> list:
 
 
 class DeepSeekBrain:
-    def __init__(self, model: str | None = None):
+    def __init__(self, model: str | None = None, local: bool = False,
+                 uncensored: bool = True):
         self.model = model or CFG["venice_model"]
+        self.local, self.uncensored = local, uncensored
+        self._cold = local           # Ollama loads the model on first ask
         self.session = {"turns": 0, "out_tokens": 0, "in_tokens": 0,
                         "cost": 0.0}
         self.history: list[dict] = []
@@ -110,7 +128,19 @@ class DeepSeekBrain:
         self._system = ""
         self.handoff = None          # set by a reply that ends in HANDOFF:
 
+    def _where(self) -> str:
+        w = "running locally on this machine" if self.local else "on Venice"
+        return w + (", uncensored and" if self.uncensored else " and")
+
     async def start(self):
+        if self.local:
+            ids = _ollama_ids()
+            if self.model not in ids:
+                # never quietly swap in a different model
+                raise ModelGone(self.model, ids, local=True)
+            self._system = _identity() + TALK_ONLY.format(
+                model=self.model, where=self._where()) + DISCIPLINE
+            return
         if not _key():
             raise RuntimeError(
                 "no Venice API key (Keychain item "
@@ -119,8 +149,8 @@ class DeepSeekBrain:
         if ids and self.model not in ids:
             # never quietly swap in a different model: say which exist
             raise ModelGone(self.model, [i for i in ids if "uncensored" in i])
-        self._system = _identity() + TALK_ONLY.format(model=self.model) \
-            + DISCIPLINE
+        self._system = _identity() + TALK_ONLY.format(
+            model=self.model, where=self._where()) + DISCIPLINE
 
     async def stop(self):
         self._stop.set()
@@ -150,20 +180,30 @@ class DeepSeekBrain:
     def _pump(self, messages, put, stop):
         """Blocking SSE reader on a thread; pushes ('t', text),
         ('u', usage), ('e', err) and finally ('end', None)."""
-        body = json.dumps({
-            "model": self.model, "stream": True, "messages": messages,
-            "stream_options": {"include_usage": True},
+        body = {"model": self.model, "stream": True, "messages": messages,
+                "stream_options": {"include_usage": True}}
+        if self.local:
+            # no silent reasoning: without this a local model can spend
+            # its whole reply thinking and say nothing
+            body["reasoning_effort"] = "none"
+            url, key = (CFG["ollama_url"].rstrip("/")
+                        + "/chat/completions"), "ollama"
+        else:
             # Venice prepends its own system prompt unless told not to;
             # Jarvis's identity must be the only one.
             # disable_thinking: no silent reasoning, so speech starts fast
-            "venice_parameters": {"include_venice_system_prompt": False,
-                                  "disable_thinking": True},
-        }).encode()
-        req = urllib.request.Request(URL, data=body, headers={
-            "Authorization": f"Bearer {_key()}",
+            body["venice_parameters"] = {
+                "include_venice_system_prompt": False,
+                "disable_thinking": True}
+            url, key = URL, _key()
+        req = urllib.request.Request(url, data=json.dumps(body).encode(),
+                                     headers={
+            "Authorization": f"Bearer {key}",
             "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            # a local model can take a while to load into memory
+            with urllib.request.urlopen(
+                    req, timeout=300 if self.local else 60) as r:
                 for line in r:
                     if stop.is_set():
                         break
@@ -205,13 +245,27 @@ class DeepSeekBrain:
         self.handoff, ho = None, None
         try:
             while True:
-                kind, val = await q.get()
+                if self._cold:
+                    # first ask after a swap: Ollama is loading the model.
+                    # Past one second, say so instead of leaving silence.
+                    self._cold = False
+                    try:
+                        kind, val = await asyncio.wait_for(q.get(), 1.0)
+                    except asyncio.TimeoutError:
+                        yield "One moment, sir."
+                        kind, val = await q.get()
+                else:
+                    kind, val = await q.get()
                 if kind == "end":
                     break
                 if kind == "e":
                     log(f"[deepseek] error: {val}")
-                    yield ("Venice choked on that one, sir. Say back to "
-                           "Claude to get your normal brain.")
+                    yield (("The local model choked on that one, sir. "
+                            "Ollama may not be running."
+                            if self.local else
+                            "Venice choked on that one, sir.")
+                           + " Say back to Claude to get your normal "
+                           "brain.")
                     continue
                 if kind == "u":
                     self.session["in_tokens"] += int(

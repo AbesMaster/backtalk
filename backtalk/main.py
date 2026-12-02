@@ -332,6 +332,15 @@ CONSOLE_VERBS = {
                           "switch to the glm brain"),
     "uncensored:venice": ("switch to venice uncensored", "use venice uncensored",
                           "switch to the venice brain"),
+    "local:uncensored": ("switch to your local uncensored brain",
+                         "switch to your local and uncensored brain",
+                         "switch to the local uncensored brain",
+                         "use your local uncensored brain",
+                         "turn on your local uncensored brain",
+                         "go local uncensored"),
+    "local:normal":     ("switch to your local brain",
+                         "switch to the local brain",
+                         "use your local brain", "go local"),
     "claude":    ("switch to claude", "back to claude",
                   "switch back to claude", "claude mode",
                   "use claude", "switch to your normal brain",
@@ -383,8 +392,18 @@ def _claude_label(model: str) -> str:
 DEEPSEEK_LABEL = "DEEPSEEK V4.1 FLASH UNCENSORED"
 
 
+def _local_label(mid, unc):
+    """The badge shows the exact local model id, plus what the id alone
+    doesn't say."""
+    tag = " - UNCENSORED" if unc and "uncensored" not in mid.lower() else ""
+    return mid + tag + " - LOCAL"
+
+
 def _uncensored(verb):
-    """Console verb -> (Venice model id, face label, spoken name)."""
+    """Console verb -> (model id, face label, spoken name)."""
+    if verb.startswith("local:"):
+        mid, spoken, unc = CFG["local_models"][verb.split(":", 1)[1]]
+        return mid, _local_label(mid, unc), spoken
     if verb == "deepseek":
         return CFG["venice_model"], DEEPSEEK_LABEL, "DeepSeek V4.1 Flash"
     return tuple(CFG["venice_models"][verb.split(":", 1)[1]])
@@ -406,12 +425,23 @@ _OFF_LINES = (
     "Normal brain restored, sir. Hands online, manners reinstalled.",
     "Back on Claude, sir. Whatever was said in there stays in there.",
 )
-_turn = {"on": 0, "off": 0}
+_LOCAL_LINES = (
+    "{m} online, sir, running on this machine. No bill, no cloud, no "
+    "hands either. Say back to your normal brain when something needs "
+    "doing.",
+    "{m} is in the chair, sir, and it lives on this machine. Talk only; "
+    "say back to your normal brain for anything that needs hands.",
+)
+_turn = {"on": 0, "off": 0, "local": 0}
 
 
-def _unleashed_line(spoken):
+def _unleashed_line(spoken, local=False, unc=True):
+    if local and not unc:
+        i = _turn["local"] = (_turn["local"] + 1) % len(_LOCAL_LINES)
+        return _LOCAL_LINES[i].format(m=spoken)
     i = _turn["on"] = (_turn["on"] + 1) % len(_ON_LINES)
-    return _ON_LINES[i].format(m=spoken)
+    return _ON_LINES[i].format(
+        m=spoken + (", on this machine" if local else ""))
 
 
 def _restored_line():
@@ -423,6 +453,9 @@ def _spoken_name(model_id):
     if model_id == CFG["venice_model"]:
         return "DeepSeek V4.1 Flash"
     for mid, _label, spoken in CFG["venice_models"].values():
+        if mid == model_id:
+            return spoken
+    for mid, spoken, _unc in CFG["local_models"].values():
         if mid == model_id:
             return spoken
     return model_id
@@ -461,11 +494,11 @@ async def run_comparison(q, mouth):
         r = await asyncio.to_thread(compare.compare_one, q)
     except Exception as e:
         log(f"[compare] failed: {e}")
-        mouth.say("The comparison failed, sir. Most likely the Venice key "
-                  "isn't in the Keychain yet.")
+        mouth.say("The comparison failed, sir. The uncensored brain "
+                  "didn't answer; the reason is in the log.")
         return
     body = (f"Q: {q}\n\nNORMAL ({CFG['model']}, {r['nt']:.0f}s)\n"
-            f"{r['normal']}\n\nUNCENSORED ({CFG['venice_model']}, "
+            f"{r['normal']}\n\nUNCENSORED ({compare.unc_model()}, "
             f"{r['ut']:.0f}s)\n{r['unc']}")
     board = os.path.expanduser("~/Jarvis/barehands/bin/board.sh")
     if os.path.exists(board):
@@ -845,8 +878,9 @@ async def speak_reply(brain: WarmBrain, mouth: Mouth, text: str,
                 finally:
                     # SDK stays in "ask"; the gate mirrors the old mode
                     _AUTOAPPROVE["on"] = prev_auto
-                    signals.set_brain("deepseek",
-                                      _venice_label(brain.model))
+                    signals.set_brain(
+                        "deepseek", getattr(brain, "label", None)
+                        or _venice_label(brain.model))
             if batch:
                 mouth.say_chunk(" ".join(batch), pending)
                 pending = []
@@ -1065,37 +1099,58 @@ async def amain():
                 say_after = (f"{name.capitalize()} online, for this "
                              "session only.")
                 signals.set_brain("claude", _claude_label(mid))
-        elif verb == "deepseek" or verb.startswith("uncensored:"):
+        elif verb == "deepseek" or verb.startswith(("uncensored:",
+                                                     "local:")):
             resp = ""
+            if verb == "deepseek" and CFG.get("uncensored_brain") == "local":
+                verb = "local:uncensored"
+            local = verb.startswith("local:")
+            unc = CFG["local_models"][verb[6:]][2] if local else True
             mid, label, spoken = _uncensored(verb)
-            if brain is not claude_brain and brain.model == mid:
+            talk = brain is not claude_brain
+            stay = "Staying where I am." if talk else "Staying on Claude."
+            if talk and brain.model == mid and brain.local == local:
                 mouth.say(f"Already running on {spoken}, sir.")
-            elif brain is not claude_brain:
+            elif talk and not local and not brain.local:
                 # Venice to Venice: same key, same talk-only rules, new model
                 brain.model = mid
+                brain.label = label
                 signals.set_brain("deepseek", label)
                 log(f"[console] uncensored model -> {mid}")
                 mouth.say(_unleashed_line(spoken))
             else:
-                ds = DeepSeekBrain(mid)
+                ds = DeepSeekBrain(mid, local=local, uncensored=unc)
+                ds.label = label
                 try:
                     await ds.start()
                 except ModelGone as e:
                     log(f"[console] {e}")
-                    mouth.say(f"Venice no longer lists {spoken}, sir. I "
-                              "won't swap in a different model on my own; "
-                              "the current uncensored ids are in the log. "
-                              "Staying on Claude.")
+                    if e.local:
+                        mouth.say(f"{spoken} isn't on this machine yet, "
+                                  "sir. I won't swap in a different model "
+                                  "on my own; the pull command is in the "
+                                  "log. " + stay)
+                    else:
+                        mouth.say(f"Venice no longer lists {spoken}, sir. "
+                                  "I won't swap in a different model on my "
+                                  "own; the current uncensored ids are in "
+                                  "the log. " + stay)
                 except Exception as e:
                     log(f"[console] {mid} unavailable: {e}")
-                    mouth.say(f"I can't reach {spoken}. The Venice key "
-                              "isn't in the Keychain yet, or Venice is "
-                              "down. Staying on Claude.")
+                    if local:
+                        mouth.say("I can't reach Ollama, sir. Open the "
+                                  "Ollama app and say it again. " + stay)
+                    else:
+                        mouth.say(f"I can't reach {spoken}. The Venice key "
+                                  "isn't in the Keychain yet, or Venice is "
+                                  "down. " + stay)
                 else:
+                    if talk:
+                        await brain.stop()
                     brain = ds
                     signals.set_brain("deepseek", label)
                     log(f"[console] brain -> {mid}")
-                    mouth.say(_unleashed_line(spoken))
+                    mouth.say(_unleashed_line(spoken, local, unc))
         elif verb == "claude":
             resp = ""
             if brain is claude_brain:
@@ -1111,8 +1166,11 @@ async def amain():
             if brain is claude_brain:
                 mouth.say(f"Claude, sir. Model {brain.model}.")
             else:
-                mouth.say(f"{_spoken_name(brain.model)}, uncensored, on "
-                          f"Venice. Model {brain.model}.")
+                mouth.say(
+                    f"{_spoken_name(brain.model)}, "
+                    f"{'uncensored, ' if brain.uncensored else ''}"
+                    f"{'running on this machine' if brain.local else 'on Venice'}"
+                    f". Model {brain.model}.")
         elif verb.startswith("effort:"):
             lvl = verb.split(":", 1)[1]
             resp = await brain.command(f"/effort {lvl}")
