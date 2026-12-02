@@ -44,12 +44,14 @@ Hold the key. Talk. Let go.
 
 ## Local brains (Ollama)
 
-Two extra talk-only brains that run on your own machine, with no key and no bill per reply. Install [Ollama](https://ollama.com/download), then pull the pair that fits your memory (these are the defaults, the 16 GB pair):
+Two extra talk-only brains that run on your own machine, with no key and no bill per reply. Install [Ollama](https://ollama.com/download), then pull the pair that fits your memory (these are the defaults, the 32 GB pair, about 18 GB each on disk):
 
 ```
-ollama pull qwen3.5:9b
-ollama pull huihui_ai/qwen3.5-abliterated:9b
+ollama pull qwen3.8:27b-q4_K_M
+ollama pull huihui_ai/Qwen3.8-abliterated:27b-q4_K_M
 ```
+
+On a 16 GB machine use `qwen3.5:9b` and `huihui_ai/qwen3.5-abliterated:9b` instead, and put those names in `local_models`.
 
 Say *"switch to your local brain"* or *"switch to your local uncensored brain"*, and *"back to your normal brain"* to return to Claude. *"Which brain are you on"* names the model that is really answering. A local brain only talks: no tools, no files. When you ask it for something to be done it hands the task to Claude, which asks you before acting.
 

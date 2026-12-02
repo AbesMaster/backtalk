@@ -78,14 +78,16 @@ DEFAULTS = {
     # no bill per reply. verb name -> [Ollama model id, spoken name,
     # uncensored?]. Pull each one first ("ollama pull <id>"); the id is
     # checked against what Ollama really has before any switch and is
-    # never substituted. These are the 16 GB pair; pick ids to fit your
-    # memory. "switch to your local brain" / "switch to your local
+    # never substituted. These are the 32 GB pair (about 18 GB each on
+    # disk); on a 16 GB machine use "qwen3.5:9b" and
+    # "huihui_ai/qwen3.5-abliterated:9b". "switch to your local brain" / "switch to your local
     # uncensored brain".
     "ollama_url": "http://localhost:11434/v1",
     "local_models": {
-        "normal":     ["qwen3.5:9b", "Qwen 3.5 nine B", False],
-        "uncensored": ["huihui_ai/qwen3.5-abliterated:9b",
-                       "Qwen 3.5 nine B abliterated", True],
+        "normal":     ["qwen3.8:27b-q4_K_M", "Qwen 3.8 twenty-seven B",
+                       False],
+        "uncensored": ["huihui_ai/Qwen3.8-abliterated:27b-q4_K_M",
+                       "Qwen 3.8 twenty-seven B abliterated", True],
     },
     # Where the plain phrase "switch to your uncensored brain" (and the
     # comparison test) goes: "venice" (hosted, needs the key) or "local"
