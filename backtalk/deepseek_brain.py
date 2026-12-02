@@ -135,7 +135,8 @@ class DeepSeekBrain:
     async def start(self):
         if self.local:
             ids = _ollama_ids()
-            if self.model not in ids:
+            # Ollama names are not case-sensitive ("Qwen3.8" == "qwen3.8")
+            if self.model.lower() not in [i.lower() for i in ids]:
                 # never quietly swap in a different model
                 raise ModelGone(self.model, ids, local=True)
             self._system = _identity() + TALK_ONLY.format(

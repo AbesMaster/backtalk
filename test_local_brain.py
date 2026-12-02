@@ -43,6 +43,7 @@ async def go():
             in str(e), e
     b = d.DeepSeekBrain("qwen3.5:9b", local=True, uncensored=False)
     await b.start()                       # no Venice key needed
+    await d.DeepSeekBrain("Qwen3.5:9B", local=True).start()   # case-blind
     assert "qwen3.5:9b, running locally on this machine and talk-only" \
         in b._system and "uncensored" not in b._system.split("BRAIN MODE")[1] \
         .split("SPOKEN")[0], b._system[-900:]
@@ -83,7 +84,8 @@ for s in ("Should I use the local brain for this?",
 mid, label, spoken = m._uncensored("local:uncensored")
 assert mid == m.CFG["local_models"]["uncensored"][0]
 assert label == mid + " - UNCENSORED - LOCAL", label
-assert m._uncensored("local:normal")[1] == "qwen3.5:9b - LOCAL"
+assert m._uncensored("local:normal")[1] == \
+    m.CFG["local_models"]["normal"][0] + " - LOCAL"
 assert m._spoken_name(mid) == spoken
 assert "on this machine" in m._unleashed_line(spoken, True, True)
 assert "uncensored" not in m._unleashed_line("Qwen", True, False)
