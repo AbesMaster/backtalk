@@ -74,6 +74,23 @@ DEFAULTS = {
         "venice": ["venice-uncensored-1-2", "VENICE UNCENSORED 1.2",
                    "Venice Uncensored"],
     },
+    # LOCAL talk-only brains, served by Ollama on this machine: no key,
+    # no bill per reply. verb name -> [Ollama model id, spoken name,
+    # uncensored?]. Pull each one first ("ollama pull <id>"); the id is
+    # checked against what Ollama really has before any switch and is
+    # never substituted. These are the 16 GB pair; pick ids to fit your
+    # memory. "switch to your local brain" / "switch to your local
+    # uncensored brain".
+    "ollama_url": "http://localhost:11434/v1",
+    "local_models": {
+        "normal":     ["qwen3.5:9b", "Qwen 3.5 nine B", False],
+        "uncensored": ["huihui_ai/qwen3.5-abliterated:9b",
+                       "Qwen 3.5 nine B abliterated", True],
+    },
+    # Where the plain phrase "switch to your uncensored brain" (and the
+    # comparison test) goes: "venice" (hosted, needs the key) or "local"
+    # (the local uncensored model above).
+    "uncensored_brain": "venice",
     # Claude CLI the brain runs on; "" = the SDK's bundled copy.
     "claude_cli": "",
     "venice_keychain": "jarvis-venice",
@@ -277,7 +294,9 @@ DISCIPLINE = (
     "the deep model', 'back to the fast model', 'set effort to low' "
     "(or medium, high, max), 'usage report', and 'switch to DeepSeek' "
     "/ 'back to Claude' (the talk-only uncensored brain; also 'switch to "
-    "Qwen', 'switch to GLM', 'switch to Venice uncensored'). You cannot flip "
+    "Qwen', 'switch to GLM', 'switch to Venice uncensored'; and on this "
+    "machine, 'switch to your local brain' / 'switch to your local "
+    "uncensored brain'). You cannot flip "
     "these live yourself, so when asked, give the person the exact "
     "phrase to SAY. Editing backtalk.json only changes the default "
     "for the NEXT launch."

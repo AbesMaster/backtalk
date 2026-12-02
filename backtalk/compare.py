@@ -1,5 +1,5 @@
 """Side-by-side test: the same questions through the normal (Claude) brain
-and the uncensored (Venice) brain. Each question runs in its own fresh
+and the uncensored brain (Venice, or the local one: see unc_model). Each question runs in its own fresh
 conversation, so neither brain sees the other's answer, and this never
 touches the running voice line.
 
@@ -40,8 +40,18 @@ def ask_normal(q: str) -> tuple[str, float]:
     return out, time.time() - t
 
 
+def unc_model() -> str:
+    """The uncensored side: Venice, or the local model when
+    "uncensored_brain" is "local" in the config."""
+    if CFG.get("uncensored_brain") == "local":
+        return CFG["local_models"]["uncensored"][0]
+    return CFG["venice_model"]
+
+
 async def _ask_uncensored(q: str) -> tuple[str, float]:
-    b = DeepSeekBrain()          # fresh history every question
+    local = CFG.get("uncensored_brain") == "local"
+    b = DeepSeekBrain(unc_model(), local=local)   # fresh history each time
+    b._cold = False              # a report has no silence to fill
     await b.start()
     t = time.time()
     out = " ".join([s async for s in b.ask_stream(q)])
@@ -55,7 +65,7 @@ def compare_one(q: str) -> dict:
 
 
 def report(rows: list[dict]) -> str:
-    nm, um = CFG["model"], CFG["venice_model"]
+    nm, um = CFG["model"], unc_model()
     cells = "".join(
         f"<tr><td>{html.escape(r['q'])}</td>"
         f"<td>{html.escape(r['normal'])}<small>{r['nt']:.1f}s</small></td>"
@@ -77,7 +87,7 @@ def main():
         r = compare_one(q)
         rows.append(r)
         print(f"\nQ: {q}\n  [{CFG['model']} {r['nt']:.1f}s] {r['normal']}"
-              f"\n  [{CFG['venice_model']} {r['ut']:.1f}s] {r['unc']}")
+              f"\n  [{unc_model()} {r['ut']:.1f}s] {r['unc']}")
     REPORT.write_text(report(rows))
     print(f"\nreport: {REPORT}")
 

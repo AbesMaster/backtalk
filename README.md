@@ -42,6 +42,19 @@ The installer sets up a Python environment, the two local AI models (speech-to-t
 
 Hold the key. Talk. Let go.
 
+## Local brains (Ollama)
+
+Two extra talk-only brains that run on your own machine, with no key and no bill per reply. Install [Ollama](https://ollama.com/download), then pull the pair that fits your memory (these are the defaults, the 16 GB pair):
+
+```
+ollama pull qwen3.5:9b
+ollama pull huihui_ai/qwen3.5-abliterated:9b
+```
+
+Say *"switch to your local brain"* or *"switch to your local uncensored brain"*, and *"back to your normal brain"* to return to Claude. *"Which brain are you on"* names the model that is really answering. A local brain only talks: no tools, no files. When you ask it for something to be done it hands the task to Claude, which asks you before acting.
+
+The model names live in `local_models` in `backtalk.json`. A name is checked against what Ollama actually has before every switch and is never swapped for another one; if it is missing, the log prints the exact `ollama pull` command. Only one model sits in memory at a time, so the first reply after a switch waits while it loads. Set `"uncensored_brain": "local"` to make the plain *"switch to your uncensored brain"* and the comparison test use the local model instead of Venice.
+
 ## Windows
 
 Windows is the newest lane, and the setup runs through the wizard instead of the shell scripts (`install.sh` and `run.sh` are Mac and Linux). Open this folder in Claude Code and say *"read backtalk.md and set me up"*: the wizard installs uv, espeak-ng, the environment, and the models natively, then launches with `uv run python -m backtalk.main`. The ElevenLabs key lives in the `ELEVENLABS_API_KEY` environment variable on Windows for now (Credential Manager support is planned). Hit something rough? The Windows notes in `TROUBLESHOOTING.md` carry the known quirks, and issues are welcome.
