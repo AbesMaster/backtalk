@@ -4,10 +4,10 @@
 from backtalk import main as m
 
 MUST_SWITCH = {
-    "Jarvis, switch to your uncensored brain.": "deepseek",
-    "use your uncensored brain": "deepseek",
-    "Turn on your uncensored brain please": "deepseek",
-    "uncensored mode": "deepseek",
+    "Jarvis, switch to your uncensored brain.": "uncensored",
+    "use your uncensored brain": "uncensored",
+    "Turn on your uncensored brain please": "uncensored",
+    "uncensored mode": "uncensored",
     "Jarvis, please switch to Qwen": "uncensored:qwen",
     "switch back to your normal brain": "claude",
     "Jarvis, use your normal brain.": "claude",

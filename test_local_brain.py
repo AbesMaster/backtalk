@@ -74,6 +74,8 @@ assert m.console_match("Jarvis, switch to your local uncensored brain.") \
 assert m.console_match("switch to your local and uncensored brain") \
     == "local:uncensored"
 assert m.console_match("Switch to your local brain please") == "local:normal"
+assert m.console_match("switch to your uncensored brain") == "uncensored"
+assert m.console_match("switch to DeepSeek") == "deepseek"   # Venice by name
 for s in ("Should I use the local brain for this?",
           "switch to your local brain and tell me a joke",
           "is the local uncensored brain any good"):
@@ -85,7 +87,7 @@ assert m._uncensored("local:normal")[1] == "qwen3.5:9b - LOCAL"
 assert m._spoken_name(mid) == spoken
 assert "on this machine" in m._unleashed_line(spoken, True, True)
 assert "uncensored" not in m._unleashed_line("Qwen", True, False)
+assert compare.unc_model() == mid          # local is the default
+m.CFG["uncensored_brain"] = "venice"
 assert compare.unc_model() == m.CFG["venice_model"]
-m.CFG["uncensored_brain"] = "local"
-assert compare.unc_model() == mid
 print("local brain test ok")

@@ -319,13 +319,14 @@ CONSOLE_VERBS = {
                       "switch to the haiku model"),
     "usage":     ("usage report", "slash usage"),
     "deepseek":  ("switch to deepseek", "switch to deep seek",
-                  "switch to the deepseek brain", "use deepseek",
-                  "go uncensored", "uncensored mode",
-                  "switch to the uncensored brain",
-                  "switch to your uncensored brain",
-                  "use your uncensored brain",
-                  "turn on your uncensored brain",
-                  "use the uncensored brain"),
+                  "switch to the deepseek brain", "use deepseek"),
+    # The plain phrase: local or Venice, per "uncensored_brain".
+    "uncensored": ("go uncensored", "uncensored mode",
+                   "switch to the uncensored brain",
+                   "switch to your uncensored brain",
+                   "use your uncensored brain",
+                   "turn on your uncensored brain",
+                   "use the uncensored brain"),
     "uncensored:qwen":   ("switch to qwen", "use qwen",
                           "switch to the qwen brain"),
     "uncensored:glm":    ("switch to glm", "use glm",
@@ -1023,7 +1024,7 @@ async def amain():
             except OSError:
                 continue
             if want in ("deepseek", "claude"):
-                typed_q.put("switch to deepseek" if want == "deepseek"
+                typed_q.put("switch to your uncensored brain" if want == "deepseek"
                             else "back to claude")
     try:
         os.remove(signals.BRAIN_REQUEST_FILE)   # a stale click never fires
@@ -1099,11 +1100,13 @@ async def amain():
                 say_after = (f"{name.capitalize()} online, for this "
                              "session only.")
                 signals.set_brain("claude", _claude_label(mid))
-        elif verb == "deepseek" or verb.startswith(("uncensored:",
-                                                     "local:")):
+        elif verb in ("deepseek", "uncensored") or verb.startswith(
+                ("uncensored:", "local:")):
             resp = ""
-            if verb == "deepseek" and CFG.get("uncensored_brain") == "local":
-                verb = "local:uncensored"
+            if verb == "uncensored":
+                verb = ("local:uncensored"
+                        if CFG.get("uncensored_brain") == "local"
+                        else "deepseek")
             local = verb.startswith("local:")
             unc = CFG["local_models"][verb[6:]][2] if local else True
             mid, label, spoken = _uncensored(verb)

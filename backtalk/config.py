@@ -89,8 +89,9 @@ DEFAULTS = {
     },
     # Where the plain phrase "switch to your uncensored brain" (and the
     # comparison test) goes: "venice" (hosted, needs the key) or "local"
-    # (the local uncensored model above).
-    "uncensored_brain": "venice",
+    # (the local uncensored model above). The Venice brains stay one
+    # phrase away either way: "switch to DeepSeek", "switch to Qwen"...
+    "uncensored_brain": "local",
     # Claude CLI the brain runs on; "" = the SDK's bundled copy.
     "claude_cli": "",
     "venice_keychain": "jarvis-venice",
