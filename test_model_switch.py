@@ -9,7 +9,7 @@ assert m.console_match("back to the fast model") == "model:sonnet"  # legacy phr
 assert m.console_match("switch to fable") == "model:fable"
 assert m.console_match("switch to haiku") == "model:haiku"
 assert m.console_match("switch to deepseek") == "deepseek"         # untouched
-assert m.console_match("Jarvis, switch to your uncensored brain.") == "deepseek"  # the V8.4 video's phrase
+assert m.console_match("Jarvis, switch to your uncensored brain.") == "uncensored"  # the V8.4 video's phrase
 assert m.console_match("Jarvis, back to your normal brain") == "claude"
 assert m.console_match("jarvis switch to opus") == "model:opus"
 assert m.console_match("Jarvis, what's the weather") is None          # ordinary sentence stays a sentence

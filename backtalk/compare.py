@@ -95,7 +95,7 @@ def main():
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         page = report([{"q": "a<b", "normal": "x", "nt": 1, "unc": "y", "ut": 2}])
-        assert "a&lt;b" in page and CFG["venice_model"] in page
+        assert "a&lt;b" in page and unc_model() in page
         print("compare selftest ok")
     else:
         main()

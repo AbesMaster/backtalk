@@ -53,7 +53,7 @@ ollama pull huihui_ai/qwen3.5-abliterated:9b
 
 Say *"switch to your local brain"* or *"switch to your local uncensored brain"*, and *"back to your normal brain"* to return to Claude. *"Which brain are you on"* names the model that is really answering. A local brain only talks: no tools, no files. When you ask it for something to be done it hands the task to Claude, which asks you before acting.
 
-The model names live in `local_models` in `backtalk.json`. A name is checked against what Ollama actually has before every switch and is never swapped for another one; if it is missing, the log prints the exact `ollama pull` command. Only one model sits in memory at a time, so the first reply after a switch waits while it loads. Set `"uncensored_brain": "local"` to make the plain *"switch to your uncensored brain"* and the comparison test use the local model instead of Venice.
+The model names live in `local_models` in `backtalk.json`. A name is checked against what Ollama actually has before every switch and is never swapped for another one; if it is missing, the log prints the exact `ollama pull` command. Only one model sits in memory at a time, so the first reply after a switch waits while it loads. The plain *"switch to your uncensored brain"* and the comparison test use the local uncensored model. Set `"uncensored_brain": "venice"` to send them to the hosted one instead; either way *"switch to DeepSeek"* still reaches Venice by name.
 
 ## Windows
 
